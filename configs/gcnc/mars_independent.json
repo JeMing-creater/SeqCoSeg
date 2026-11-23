@@ -1,0 +1,46 @@
+{
+  "dataset": "gcnc",
+  "method": "mars_independent",
+  "backend": "seq_gcnc",
+  "training": {
+    "seed": 937,
+    "epochs": 24,
+    "validation_interval": 4,
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "min_lr": 0.00015,
+    "arm": "independent_state",
+    "train_offsets": [
+      -6,
+      15
+    ],
+    "checkpoint_policy": "fixed_epoch",
+    "precision": "bf16",
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ]
+  },
+  "inference": {
+    "threshold": 0.0,
+    "offsets": [
+      -6,
+      5,
+      15
+    ]
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/workspace/Exp2/experiments/mars_sequence_context_20261121/expanded_sequence_state_midpoint/independent_state/model.pt",
+        "filename": "model.pt",
+        "sha256": "ef276349b9a59f776112e0b6e2b59d5aefb860090bec1b7ac2235c99b033b8c5"
+      }
+    },
+    "policy": {
+      "rule": "validation_locked_epoch",
+      "epoch": 24
+    }
+  }
+}

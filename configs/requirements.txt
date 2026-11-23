@@ -1,0 +1,11 @@
+# Install torch==2.6.0 using the PyTorch CUDA 12.4 wheel index first.
+monai==1.5.2
+numpy==2.4.4
+scipy==1.17.1
+nibabel==5.4.2
+pandas==2.3.2
+openpyxl==3.1.5
+matplotlib==3.11.2
+scikit-learn==1.6.1
+einops==0.8.2
+timm==0.9.8

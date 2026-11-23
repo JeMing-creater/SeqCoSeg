@@ -1,0 +1,53 @@
+{
+  "dataset": "gcnc",
+  "method": "unet3d",
+  "backend": "gcnc_baseline",
+  "training": {
+    "seed": 20261104,
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_patient_batch": 4,
+    "microbatch": 1,
+    "updates_per_epoch": 159,
+    "patient_draws_per_epoch": 636,
+    "max_epochs": 120,
+    "min_epochs": 20,
+    "validate_every_epochs": 5,
+    "patience_validation_checks": 4,
+    "min_delta": 0.001,
+    "workers": 1,
+    "precision": "bf16",
+    "optimizer": "AdamW",
+    "lr": 0.0003,
+    "weight_decay": 1e-05,
+    "clip_norm": 1.0,
+    "status": "ready",
+    "loss": "0.5 Dice + 0.5 BCE",
+    "threshold_logit": 0,
+    "inference_overlap": 0.25,
+    "initialization": "random",
+    "augmentation": "common foreground0.8; independent flips; intensityscale/shift/noise; no low-resolution",
+    "model": "unet3d"
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/unet3d/best.pt",
+        "filename": "best.pt",
+        "sha256": "46a1589c6023aa9cf293185120906af3fa8d221690aaf5fd42f1605766324910"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 105,
+      "selected_update": 16695,
+      "validation_mean_dice": 0.6126646830916835
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "dataset": "gcnc",
+  "method": "mars_b",
+  "backend": "gcnc_baseline",
+  "training": {
+    "seed": 20261104,
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_global_batch": 4,
+    "microbatch": 1,
+    "gradient_accumulation": 4,
+    "patient_draws_per_epoch": 636,
+    "updates_per_epoch": 159,
+    "max_epochs": 120,
+    "min_epochs": 20,
+    "validation_every_epochs": 5,
+    "patience_validation_checks": 4,
+    "min_delta": 0.001,
+    "checkpoint_selection": "highest_raw_native_val_mean_dice",
+    "final_test_only_after_freeze": true,
+    "official_runtime": "benchmark.fair_training.official.build_official",
+    "model": "mars_b",
+    "recipe": {
+      "optimizer": "AdamW",
+      "lr": 0.0004,
+      "weight_decay": 0.001,
+      "deep_supervision": false,
+      "warmup_epochs": 10,
+      "scheduler": "official_warmup_cosine",
+      "pretrained": true,
+      "axis": "NCXYZ",
+      "environment": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/envs/common/bin/python",
+      "checkpoint": "/mnt/liangjm/VLM/foundation_models/MARS/main/weights/MARS_official.pt",
+      "checkpoint_sha256": "88388a59d92935a15d30bd41c0e9dbece99ba78db73cb374d44290fd6566ccc3",
+      "training_epoch": "unmodified_author_Trainer.train_epoch",
+      "gradient_accumulation_normalization": "task_loss_divide4",
+      "outer_run": "shared_validation_only_selection_due_upstream_test_every_validation",
+      "precision_note": "Official unmodified Trainer.train_epoch FP32 path (args.amp=False); recovery from two FP16 GradScaler skipped optimizer updates at epoch14. Full-volume inference also FP32.",
+      "warmup_start_lr": 4e-05,
+      "warmup_override_reason": "Upstream starts0; positive4e-5 ensures first159stepslearn."
+    },
+    "workers": 1,
+    "precision": "float32",
+    "status": "ready",
+    "name": "mars_b_fp32",
+    "roi": [
+      192,
+      192,
+      32
+    ],
+    "lr": 0.0004,
+    "weight_decay": 0.001,
+    "train_amp": false,
+    "numerical_recovery": {
+      "failed_attempt": "results/fair_benchmark_20261110/mars_b",
+      "error": "epoch14 draws636 actual_updates157 instead of159",
+      "restart": "from identical pretrained weights and seed; no checkpoint resume",
+      "change": "FP32 official noamp training and FP32 inference; optimizer, split and draw/update budgets unchanged"
+    }
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/mars_b_fp32/best.pt",
+        "filename": "best.pt",
+        "sha256": "003e1bedcff180cd1ddd88a9db6ce497706e57578393bc70ebe312c75f5126fb"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 30,
+      "selected_update": 4770,
+      "validation_mean_dice": 0.6186566868460729
+    }
+  }
+}

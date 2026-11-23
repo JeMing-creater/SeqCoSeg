@@ -1,0 +1,57 @@
+{
+  "dataset": "gcnc",
+  "method": "diffunet2023",
+  "backend": "gcnc_baseline",
+  "training": {
+    "seed": 20261104,
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_patient_batch": 4,
+    "microbatch": 1,
+    "updates_per_epoch": 159,
+    "patient_draws_per_epoch": 636,
+    "max_epochs": 120,
+    "min_epochs": 20,
+    "validate_every_epochs": 5,
+    "patience_validation_checks": 4,
+    "min_delta": 0.001,
+    "workers": 1,
+    "precision": "bf16",
+    "optimizer": "AdamW",
+    "lr": 0.0001,
+    "weight_decay": 0.001,
+    "clip_norm": 1.0,
+    "status": "ready",
+    "loss": "official Dice+BCE+MSE; q_sample/denoise; DDIM fixed25 sampling",
+    "threshold_logit": 0,
+    "inference_overlap": 0.25,
+    "initialization": "random",
+    "augmentation": "common foreground0.8; independent flips; intensityscale/shift/noise; no low-resolution",
+    "model": "diffunet2023",
+    "warmup_epochs": 30,
+    "recipe_note": "AuthorAdamW1e-4 wd1e-3 warmup30 cosine; exactdiffusion Dice+BCE+sigmoidMSE; dynamicSWsample tensor replaceshardcoded96cube only",
+    "evaluation_noise_policy": "Per-patient sha256(20261104:inference:sample_id) seed, fixed acrossvalepochs/finalval/test/restarts; training RNG isolated via fork_rng",
+    "evaluation_sampling_policy": "Author SpacedDiffusion with linear1000 beta schedule respaced to25 steps; original BraTS default50 explicitly replaced before any formal learning/validation. Original1000-step training process unchanged."
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/diffunet2023/best.pt",
+        "filename": "best.pt",
+        "sha256": "8145baa34cb959dc03335f3473d0f82d6ba1350786f4e54a89498a8bf83da524"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 115,
+      "selected_update": 18285,
+      "validation_mean_dice": 0.5677807089191521
+    }
+  }
+}

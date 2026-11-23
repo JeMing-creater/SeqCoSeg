@@ -1,0 +1,142 @@
+{
+  "dataset": "gcnc",
+  "method": "npcnet",
+  "backend": "gcnc_baseline",
+  "training": {
+    "method": "NPCNet",
+    "status": "ready",
+    "protocol_group": "three_independent_2d_binary_fits",
+    "python": "/opt/conda/envs/benchmark_npcnet_cuda/bin/python",
+    "source": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/third_party/NPCNet",
+    "source_commit": "23dfe465de51d00826eda37548b011e786531d3c",
+    "source_repository": "https://github.com/JasmineRain/NPCNet",
+    "initialization": "random; official ResNet101 architecture, pretrained=False, no implicit downloads",
+    "seed": 20261104,
+    "target_modalities": [
+      "T1",
+      "T1+C",
+      "T2"
+    ],
+    "independent_fits": 3,
+    "binary_semantics": "background vs logsumexp(original tumor, original lymph-node); no tumor/lymph-node distinction claimed",
+    "image_channel_order_cache": [
+      "T1",
+      "T1+C",
+      "T2"
+    ],
+    "image_channel_order_official_model": [
+      "T1",
+      "T2",
+      "T1+C"
+    ],
+    "training": {
+      "max_epochs": 120,
+      "min_epochs": 20,
+      "validate_every_epochs": 5,
+      "patience": 4,
+      "min_delta": 0.001,
+      "roi_xyz": [
+        192,
+        192,
+        32
+      ],
+      "architecture_constraint": "Official 2D model consumes two sampled 192x192 axial slices per patient, not 3D receptive fields; 32-slice common patch is sampling context only",
+      "patient_draws_per_epoch_per_fit": 636,
+      "effective_patient_batch": 4,
+      "patient_microbatch": 1,
+      "slices_per_patient_draw": 2,
+      "slice_sampling": "first axial slice target-foreground biased with p=0.8; second uniform, deterministic per patient draw; replacement permitted",
+      "optimizer_updates_per_epoch_per_fit": 159,
+      "max_updates_per_fit": 19080,
+      "maximum_aggregate_updates_three_fits": 57240,
+      "maximum_aggregate_patient_draws_three_fits": 228960,
+      "workers": 0,
+      "precision": "float32",
+      "optimizer": "SGD, official two groups: non-rend lr0.001 and rend lr0.01, momentum0.9, weight_decay0.0001",
+      "schedule": "official CosineAnnealingWarmRestarts T0=15 epochs eta_min0.0001, advanced each epoch",
+      "loss": "sum of five binary-grouped CE terms: auxiliary, coarse, three point-refinement stages; official native learning path retained",
+      "gradient_clipping": null,
+      "positive_probability": 0.8,
+      "positive_crop_mode": "uniform",
+      "low_resolution_probability": 0
+    },
+    "inference": {
+      "policy": "all axial slices; XY sliding windows192x192 overlap0.25 Gaussian logit averaging; no target access or slice selection before predictions",
+      "slab_depth": 8,
+      "slice_batch": 2,
+      "logit_threshold": 0,
+      "source_axes": "CXYZ; extract Z and preserve XY; restore all XYZ",
+      "evaluation_space": "each original native modality mask grid; continuous logit affine inverse and threshold>=0",
+      "selection": "independent best validation native modality Dice per fit; freeze all three selected weights before combined test"
+    },
+    "resources": {
+      "allowed_physical_gpus": [
+        0,
+        2,
+        5,
+        6
+      ],
+      "gpus_per_job": 1,
+      "cpu_affinity": "0-14",
+      "gpu_launch_min_free_mib": 6144
+    },
+    "verification": {
+      "critical_cpu_guards_passed": 10,
+      "persisted_stopping_checkpoint_resume_skips_all_training_verified": true,
+      "real_official_model_cpu_training_roi_xy": [
+        192,
+        192
+      ],
+      "real_official_model_cpu_optimizer_updates": 1,
+      "real_official_model_cpu_loss": 5.423925876617432,
+      "real_official_model_cpu_full_inference_shape_xyz": [
+        193,
+        197,
+        1
+      ],
+      "parameter_count_per_fit": 83047224,
+      "gpu_formal_run_verification": "controller must confirm first real update; no GPU probe launched by integration worker"
+    },
+    "published_protocol_reproduced": false,
+    "comparison_caveat": "Three separate binary 2D fits (249141672 parameters total), with triple fit and budget accounting; not one multimodal three-head3D model"
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "T1": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/npcnet/fit_0_T1/best.pt",
+        "filename": "best_T1.pt",
+        "sha256": "4647237af3057e4f190566e2eadaf1a3fdb100ab1e8d026387418ecf8d0dc9a8"
+      },
+      "T1+C": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/npcnet/fit_1_T1c/best.pt",
+        "filename": "best_T1c.pt",
+        "sha256": "4a3fc56c9079bef4f8b0e9db49243db1cbea72742ed0179f0240c1ca2c8adb1f"
+      },
+      "T2": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/npcnet/fit_2_T2/best.pt",
+        "filename": "best_T2.pt",
+        "sha256": "819efd531a0710b4e18702454385da6d00bf69027eea8bbfc48cbe380d414fda"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice_per_sequence",
+      "sequences": {
+        "T1": {
+          "selected_epoch": 45,
+          "selected_update": 7155
+        },
+        "T1+C": {
+          "selected_epoch": 5,
+          "selected_update": 795
+        },
+        "T2": {
+          "selected_epoch": 15,
+          "selected_update": 2385
+        }
+      }
+    }
+  }
+}

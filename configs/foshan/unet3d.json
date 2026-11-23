@@ -1,0 +1,46 @@
+{
+  "dataset": "foshan",
+  "method": "unet3d",
+  "backend": "foshan_baseline",
+  "training": {
+    "seed": 20261116,
+    "allowed_gpu_pool": [
+      7,
+      6
+    ],
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_batch": 4,
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "max_epochs": 300,
+    "min_epochs": 30,
+    "validate_every": 5,
+    "patience": 6,
+    "min_delta": 0.001,
+    "initialization": "random",
+    "loss": "annotation-masked 0.5 Dice + 0.5 BCE",
+    "precision": "bf16",
+    "protocol": "FS_v1",
+    "model": "unet3d"
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/fs_segmentation_20261116/unet3d/best.pt",
+        "filename": "best.pt",
+        "sha256": "c9150243fd0e78cbf725ad578586747119c7b525202bfd4e749a27827772611c"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 50
+    }
+  }
+}

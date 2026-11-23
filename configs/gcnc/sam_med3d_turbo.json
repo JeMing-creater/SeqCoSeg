@@ -1,0 +1,110 @@
+{
+  "dataset": "gcnc",
+  "method": "sam_med3d_turbo",
+  "backend": "gcnc_baseline",
+  "training": {
+    "model": "sam_med3d_turbo",
+    "method": "SAM-Med3D-turbo",
+    "status": "ready",
+    "protocol_group": "fixed_geometry_prompt_whole_volume_adaptation",
+    "python": "/opt/conda/envs/benchmark_sam_med3d_turbo_cuda/bin/python",
+    "source": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/third_party/SAM-Med3D-source",
+    "source_commit": "f3de1fa10da98e46f49f176773d2b1e306ba131f",
+    "checkpoint": "/mnt/liangjm/VLM/workspace_offload_20260908/Exp/shared/models/SAM-Med3D/sam_med3d_turbo.pth",
+    "checkpoint_sha256": "899a46d04d3b70f723282ceb489149373558bf0aaba389a346f5ab57da5cdd3c",
+    "checkpoint_load": "strict full-model key and value coverage; failure on missing/changed file",
+    "seed": 20261104,
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "official_tensor_xyz": [
+      128,
+      128,
+      128
+    ],
+    "roi_constraint": "Official fixed128 positional embedding: resize each common192x192x32 window to128cube trilinear, target nearest; inverse logits to same source-windowXYZ before fullvolume stitching; preserve anatomical FOV and XYZ axes",
+    "effective_patient_batch": 4,
+    "microbatch": 1,
+    "updates_per_epoch": 159,
+    "patient_draws_per_epoch": 636,
+    "single_modality_tasks_per_patient_draw": 3,
+    "single_modality_tasks_per_epoch": 1908,
+    "geometry_prompts_per_patient_draw": 3,
+    "max_epochs": 120,
+    "min_epochs": 20,
+    "validate_every_epochs": 5,
+    "patience_validation_checks": 4,
+    "min_delta": 0.001,
+    "workers": 0,
+    "precision": "bf16",
+    "optimizer": "official AdamW encoder8e-4 prompt8e-5 decoder8e-5 betas0.9/0.999 decay0.1",
+    "lr": 0.0008,
+    "weight_decay": 0.1,
+    "clip_norm": null,
+    "scheduler": "official MultiStepLR milestones120,180 gamma0.1, epoch interval; firstpass cap120",
+    "initialization": "strict local pretrained full SAM vit_b_ori, all modules trainable, no learned adapters",
+    "loss": "official DiceCELoss(sigmoid=True,squared_pred=True,reduction=mean), mean of three independent single-modality tasks",
+    "augmentation": "shared cached normalization, foreground0.8, independent flips and intensityscale/shift/noise; no low-resolution; no additional TorchIO patch normalization",
+    "threshold_logit": 0,
+    "inference_overlap": 0.25,
+    "inference": "whole-volume sliding windows with constant image-geometry center point on every window, all three modalities independently through same shared network; no target reads for crop or prompt",
+    "prompt_policy": "Exactly one positive point at XYZ=(63.5,63.5,63.5) after fixed128cube resize, identical during training and inference, independent of all mask values. Center need not be a tumor point; model is adapted to constant task condition over exhaustive windows.",
+    "official_trainer_adaptation": "AST-extracted original BaseTrainer.interaction(num_clicks=1),batch_forward,set_loss_fn,set_optimizer,set_lr_scheduler. Hook get_points to constant geometry and batch_forward to inject same point when official last-click drops prompts. Inner interaction unchanged; supervision uses train masks only.",
+    "comparison_scope": "Separate fixed geometry prompt task adaptation; no official11-click interactive performance or reliable center lesion localization claimed; no cross-modality fusion",
+    "activation_checkpointing": "image_encoder non-reentrant to reduce peak memory without changing trainable parameters",
+    "verification": {
+      "critical_cpu_guards_passed": 10,
+      "strict_pretrained_load_passed": true,
+      "exact_tensor_value_coverage": 1.0,
+      "trainable_parameters": 100509232,
+      "frozen_parameters": 0,
+      "actual_official_optimizer_group_lrs": [
+        0.0008,
+        8e-05,
+        8e-05
+      ],
+      "singleclick_official_last_point_omission_hook_tested": true,
+      "empty_full_mask_prompt_invariance_tested": true,
+      "ncxyz_inverse_and_three_task_independence_tested": true,
+      "real_full_pretrained_cpu_forward_input_ncxyz": [
+        1,
+        3,
+        192,
+        192,
+        32
+      ],
+      "real_full_pretrained_cpu_forward_output_ncxyz": [
+        1,
+        3,
+        192,
+        192,
+        32
+      ],
+      "real_full_pretrained_cpu_forward_finite": true,
+      "real_full_pretrained_cpu_forward_ground_truth_input": false,
+      "gpu_formal_run_verification": "controller must confirm first real update and memory; no GPU probe launched by integration worker"
+    },
+    "resource_min_free_mib": 22000,
+    "formal_training_started": false
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/sam_med3d_turbo/best.pt",
+        "filename": "best.pt",
+        "sha256": "bd25293ee6501ada7a412102eb5658e6552fb34e7602597c6cdcf2c6583916e9"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 10,
+      "selected_update": 1590,
+      "validation_mean_dice": 0.41103851258199026
+    }
+  }
+}

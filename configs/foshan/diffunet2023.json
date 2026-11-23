@@ -1,0 +1,47 @@
+{
+  "dataset": "foshan",
+  "method": "diffunet2023",
+  "backend": "foshan_baseline",
+  "training": {
+    "seed": 20261116,
+    "allowed_gpu_pool": [
+      7,
+      6
+    ],
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_batch": 4,
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "max_epochs": 300,
+    "min_epochs": 30,
+    "validate_every": 5,
+    "patience": 6,
+    "min_delta": 0.001,
+    "initialization": "random",
+    "loss": "annotation-masked 0.5 Dice + 0.5 BCE",
+    "precision": "bf16",
+    "protocol": "FS_v1",
+    "model": "diffunet2023",
+    "python": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/envs/common/bin/python"
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/fs_segmentation_20261116/diffunet2023/best.pt",
+        "filename": "best.pt",
+        "sha256": "77f19d8ffd2c2d149ae1950a506f6cebed6ad24685dd3623167cf8def9773268"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 40
+    }
+  }
+}

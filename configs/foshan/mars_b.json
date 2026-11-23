@@ -1,0 +1,47 @@
+{
+  "dataset": "foshan",
+  "method": "mars_b",
+  "backend": "foshan_baseline",
+  "training": {
+    "seed": 20261116,
+    "allowed_gpu_pool": [
+      7,
+      6
+    ],
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_batch": 4,
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "max_epochs": 300,
+    "min_epochs": 30,
+    "validate_every": 5,
+    "patience": 6,
+    "min_delta": 0.001,
+    "initialization": "random",
+    "loss": "annotation-masked 0.5 Dice + 0.5 BCE",
+    "precision": "float32",
+    "protocol": "FS_v1",
+    "model": "mars_b",
+    "python": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/envs/common/bin/python"
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/fs_segmentation_20261116/mars_b/best.pt",
+        "filename": "best.pt",
+        "sha256": "ee5517a8b0ca50d0ad02e8e938421fae13164c91f43c48899b7198375126caba"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 110
+    }
+  }
+}

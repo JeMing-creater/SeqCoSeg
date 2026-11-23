@@ -1,0 +1,85 @@
+{
+  "dataset": "gcnc",
+  "method": "primus_m",
+  "backend": "gcnc_baseline",
+  "training": {
+    "seed": 20261104,
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_global_batch": 4,
+    "microbatch": 1,
+    "gradient_accumulation": 4,
+    "patient_draws_per_epoch": 636,
+    "updates_per_epoch": 159,
+    "max_epochs": 120,
+    "min_epochs": 20,
+    "validation_every_epochs": 5,
+    "patience_validation_checks": 4,
+    "min_delta": 0.001,
+    "checkpoint_selection": "highest_raw_native_val_mean_dice",
+    "final_test_only_after_freeze": true,
+    "official_runtime": "benchmark.fair_training.official.build_official",
+    "model": "primus_m",
+    "recipe": {
+      "optimizer": "AdamW",
+      "lr": 0.0001,
+      "weight_decay": 0.05,
+      "betas": [
+        0.9,
+        0.98
+      ],
+      "deep_supervision": false,
+      "warmup_epochs": 50,
+      "scheduler": "official_warmup_then_polynomial_exponent0.9",
+      "pretrained": true,
+      "axis": "NCZYX_internal_NCXYZ_public",
+      "environment": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/envs/pretrained_primus/bin/python",
+      "checkpoint": "/mnt/liangjm/VLM/foundation_models/nnssl/checkpoints/PrimusM-OpenMind-MAE/checkpoint_final.pth",
+      "checkpoint_sha256": "b866ac5f61d7e90d3a6cbb00a759ffc9d73beb5e63baa6b3cd654671ebc9a552"
+    },
+    "workers": 1,
+    "precision": "bf16",
+    "status": "ready",
+    "name": "primus_m",
+    "roi": [
+      192,
+      192,
+      32
+    ],
+    "lr": 0.0001,
+    "weight_decay": 0.05,
+    "cpu_build_verification": {
+      "passed": true,
+      "roi_xyz": [
+        192,
+        192,
+        32
+      ],
+      "trainable_parameters": 148166523,
+      "loaded_tensors": 373,
+      "encoder_parameter_coverage": 1.0,
+      "artifact_folder": "/tmp/fair_primus_verify_bgs5goli"
+    }
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/primus_m/best.pt",
+        "filename": "best.pt",
+        "sha256": "42dd4cc3b2826635345a79ec45140c336164d4a582a712c9f93a57f60cec335f"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 70,
+      "selected_update": 11130,
+      "validation_mean_dice": 0.617448779261836
+    }
+  }
+}

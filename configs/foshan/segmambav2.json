@@ -1,0 +1,47 @@
+{
+  "dataset": "foshan",
+  "method": "segmambav2",
+  "backend": "foshan_baseline",
+  "training": {
+    "seed": 20261116,
+    "allowed_gpu_pool": [
+      7,
+      6
+    ],
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_batch": 4,
+    "lr": 0.0003,
+    "weight_decay": 0.0001,
+    "max_epochs": 300,
+    "min_epochs": 30,
+    "validate_every": 5,
+    "patience": 6,
+    "min_delta": 0.001,
+    "initialization": "random",
+    "loss": "annotation-masked 0.5 Dice + 0.5 BCE",
+    "precision": "bf16",
+    "protocol": "FS_v1",
+    "model": "segmambav2",
+    "python": "/opt/conda/envs/benchmark_segmambav2_cuda/bin/python"
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/fs_segmentation_20261116/segmambav2/best.pt",
+        "filename": "best.pt",
+        "sha256": "b3694b4ffdbc20da0770227204c33b3a212e09c4d91fdd91475823cbd50aa2eb"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 135
+    }
+  }
+}

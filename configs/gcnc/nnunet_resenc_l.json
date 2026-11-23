@@ -1,0 +1,68 @@
+{
+  "dataset": "gcnc",
+  "method": "nnunet_resenc_l",
+  "backend": "gcnc_baseline",
+  "training": {
+    "seed": 20261104,
+    "roi_xyz": [
+      192,
+      192,
+      32
+    ],
+    "effective_global_batch": 4,
+    "microbatch": 1,
+    "gradient_accumulation": 4,
+    "patient_draws_per_epoch": 636,
+    "updates_per_epoch": 159,
+    "max_epochs": 120,
+    "min_epochs": 20,
+    "validation_every_epochs": 5,
+    "patience_validation_checks": 4,
+    "min_delta": 0.001,
+    "checkpoint_selection": "highest_raw_native_val_mean_dice",
+    "final_test_only_after_freeze": true,
+    "official_runtime": "benchmark.fair_training.official.build_official",
+    "model": "nnunet_resenc_l",
+    "recipe": {
+      "optimizer": "SGD",
+      "lr": 0.01,
+      "weight_decay": 3e-05,
+      "momentum": 0.99,
+      "nesterov": true,
+      "deep_supervision": true,
+      "scheduler": "official_polynomial_exponent0.9",
+      "pretrained": false,
+      "axis": "NCZYX_internal_NCXYZ_public",
+      "environment": "/mnt/Users/LiangJiaming/GCNC_exm/segmentation_benchmark_20261110/envs/common/bin/python"
+    },
+    "workers": 1,
+    "precision": "bf16",
+    "status": "ready",
+    "name": "nnunet_resenc_l",
+    "roi": [
+      192,
+      192,
+      32
+    ],
+    "lr": 0.01,
+    "weight_decay": 3e-05
+  },
+  "inference": {
+    "threshold": 0.0
+  },
+  "historical": {
+    "checkpoints": {
+      "model": {
+        "source": "/mnt/Users/LiangJiaming/GCNC_exm/HSL-Net/results/fair_benchmark_20261110/nnunet_resenc_l/best.pt",
+        "filename": "best.pt",
+        "sha256": "96080d6f876d5cad897fdd12d2995134be6b30160abb599b5bfa55d8ef565e91"
+      }
+    },
+    "policy": {
+      "rule": "best_validation_dice",
+      "selected_epoch": 40,
+      "selected_update": 6360,
+      "validation_mean_dice": 0.6112731432110565
+    }
+  }
+}
