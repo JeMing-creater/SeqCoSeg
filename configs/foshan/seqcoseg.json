@@ -1,52 +1,35 @@
 {
   "dataset": "foshan",
   "method": "seqcoseg",
-  "backend": "seq_foshan",
+  "backend": "seqcoseg_heatmap",
   "training": {
-    "seed": 20261116,
-    "epochs": 100,
-    "schedule_epochs": 300,
-    "gpus": 2,
-    "effective_batch": 4,
-    "precision": "float32",
+    "seed": 937,
+    "epochs": 48,
+    "validation_interval": 4,
+    "lr": 0.0015,
+    "weight_decay": 0.001,
+    "min_lr": 0.000225,
+    "arm": "coupled_state",
+    "crop_policy": "independent_heatmap_rank_cycle",
+    "checkpoint_policy": "best_validation_dice",
+    "precision": "bf16",
     "roi_xyz": [
       192,
       192,
       32
-    ],
-    "lr": 0.0004,
-    "weight_decay": 0.001,
-    "warmup_epochs": 10,
-    "warmup_start_lr": 4e-05,
-    "condition_from": 26,
-    "lower_lr_from": 61,
-    "lower_lr_factor": 0.25,
-    "validation_interval": 5,
-    "average_epochs": [
-      80,
-      90,
-      100
     ]
   },
   "inference": {
-    "threshold": -0.35,
-    "mode": "original"
+    "threshold": 0.0,
+    "window_budget": 3,
+    "locator_policy": "independent",
+    "encoder_schedule": "batched",
+    "external_cohort": "foshan_55"
   },
-  "historical": {
-    "checkpoints": {
-      "model": {
-        "source": "/workspace/Exp2/experiments/mars_foshan_aligned_20261122/run/validation_average.pt",
-        "filename": "validation_average.pt",
-        "sha256": "94278a08497682210bba4125e2e79ae1a548bcd53dd70a37eb3ed0f65ec6ff06"
-      }
-    },
-    "policy": {
-      "rule": "validation_locked_weight_average",
-      "epochs": [
-        80,
-        90,
-        100
-      ]
-    }
+  "locator": {
+    "epochs": 12,
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "coverage_layout": "independent"
   }
 }

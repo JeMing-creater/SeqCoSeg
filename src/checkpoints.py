@@ -32,10 +32,22 @@ def discover_run(config):
     candidates = []
     for path in parent.glob('*/selection.json'):
         receipt = load_json(path)
+        config_used = receipt.get('config', {})
+        if config['backend'] == 'seqcoseg_heatmap':
+            if (receipt.get('training_completed') and not receipt.get('smoke') and
+                    config_used.get('backend') == 'seqcoseg_heatmap'):
+                candidates.append((path.stat().st_mtime_ns, path.parent.name))
+            continue
+        experimental = (config_used.get('experimental') or
+                        config_used.get('training', {}).get('crop_policy') == 'independent_heatmap_rank_cycle')
         if (receipt.get('training_completed') and not receipt.get('smoke') and
-                path.parent.name != 'published'):
+                not experimental and path.parent.name != 'published'):
             candidates.append((path.stat().st_mtime_ns, path.parent.name))
-    return max(candidates)[1] if candidates else 'published'
+    if candidates:
+        return max(candidates)[1]
+    if config['backend'] == 'seqcoseg_heatmap':
+        raise FileNotFoundError('No completed SeqCoSeg heatmap run. Train a run or select an archived run with --run.')
+    return 'published'
 
 
 def record_selection(directory, config, files, policy, *, smoke=False):

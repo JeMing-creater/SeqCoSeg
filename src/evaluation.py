@@ -95,15 +95,36 @@ def build_predictor(config, files, device, output):
         return torch.load(path, map_location='cpu', mmap=True, weights_only=False)
 
     with torch.cuda.device(device):
-        if config['backend'] == 'seq_gcnc':
+        if config['backend'] in ('seq_gcnc', 'sequence_state', 'sequence_state_heatmap',
+                                 'seqcoseg_heatmap'):
             from methods.seqcoseg.gcnc import SequenceState
             from methods.seqcoseg.encoder import sequence_encoder
             from src.paths import MARS
-            from src.seq_runtime import gcnc_predictor
+            from src.seq_runtime import sequence_state_predictor
             model = SequenceState().to(device).eval()
             model.load_state_dict(load(files['model'])['state_dict'])
-            return gcnc_predictor(model, sequence_encoder(MARS, device), recipe['arm'],
-                      config['inference']['offsets'], device, config['inference'].get('feature_cache'))
+            locator = None
+            if config['backend'] == 'seqcoseg_heatmap' and 'locator' not in files:
+                raise ValueError('SeqCoSeg requires the locator checkpoint paired with its segmenter')
+            if 'locator' in files:
+                from methods.seqcoseg.locator import LesionLocator
+                from src.data import FOSHAN_SHA, GCNC_SHA
+                from src.paths import MARS_SHA
+                from src.sequence_data import ROI
+                state = torch.load(files['locator'], map_location='cpu', weights_only=True)
+                manifest = GCNC_SHA if dataset == 'gcnc' else FOSHAN_SHA
+                if (state['manifest_sha256'], state['mars_sha256'], state['roi']) != (
+                        manifest, MARS_SHA, ROI.tolist()):
+                    raise ValueError('Locator provenance or geometry differs')
+                locator = LesionLocator().to(device).eval()
+                locator.load_state_dict(state['state_dict'])
+            inference = config['inference']
+            return sequence_state_predictor(
+                model, sequence_encoder(MARS, device), recipe['arm'],
+                inference.get('offsets', ()), device, inference.get('feature_cache'),
+                locator=locator, locator_policy=inference.get('locator_policy', 'matched'),
+                encoder_schedule=inference.get('encoder_schedule', 'original'),
+                window_budget=inference.get('window_budget'))
         if config['backend'] == 'seq_foshan':
             from src.seq_runtime import foshan_backbone
             model = foshan_backbone().to(device).eval()
@@ -155,6 +176,14 @@ def build_predictor(config, files, device, output):
 def evaluate(config, run, files, receipt, split, limit, n_visual, destination):
     data = read_dataset(config['dataset'])
     rows = data['splits'][split]
+    if split == 'test' and (indices := set(config['inference'].get('exclude_test_indices', ()))):
+        if not indices.issubset(range(len(rows))):
+            raise ValueError('A requested exclusion is outside the signed test split')
+        rows = [row for index, row in enumerate(rows) if index not in indices]
+    if split == 'test' and (excluded := set(config['inference'].get('exclude_test_sample_ids', ()))):
+        if not excluded.issubset({row['sample_id'] for row in rows}):
+            raise ValueError('A requested exclusion is absent from the test split')
+        rows = [row for row in rows if row['sample_id'] not in excluded]
     if limit:
         rows = rows[:limit]
     destination.mkdir(parents=True, exist_ok=True)
@@ -180,6 +209,11 @@ def evaluate(config, run, files, receipt, split, limit, n_visual, destination):
                    manifest_sha256=data['manifest_sha256'], selection=receipt['policy'],
                    checkpoint_sha256={k: v['sha256'] for k, v in receipt['checkpoints'].items()},
                    threshold=threshold, metrics=summary)
+    if 'locator' in files:
+        metrics['locator_policy'] = config['inference'].get('locator_policy', 'matched')
+        metrics['encoder_schedule'] = config['inference'].get('encoder_schedule', 'original')
+    if split == 'test' and config['inference'].get('external_cohort'):
+        metrics['external_cohort'] = config['inference']['external_cohort']
     atomic_json(destination / 'metrics.json', metrics)
     with (destination / 'per_case.csv').open('w', newline='') as f:
         fields = ['sample_id', 'variant', 'sequence', 'dice', 'hd95_mm', 'tp', 'fp', 'fn',

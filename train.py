@@ -16,9 +16,15 @@ def run_backend(config, out, smoke):
     from tools.native_reference_pack import atomic_json, file_sha256
     backend = config['backend']
     recipe = config['training'].copy()
-    if backend == 'seq_gcnc':
-        from src.seq_runtime import fit_gcnc
-        return fit_gcnc(config, out, smoke)
+    if backend in ('seq_gcnc', 'sequence_state'):
+        from src.seq_runtime import fit_sequence_state
+        return fit_sequence_state(config, out, smoke)
+    if backend == 'seqcoseg_heatmap':
+        from src.heatmap_fit import fit_release
+        return fit_release(config, out, smoke)
+    if backend == 'sequence_state_heatmap':
+        from src.heatmap_fit import fit_foshan_heatmap
+        return fit_foshan_heatmap(config, out, smoke)
     if backend == 'seq_foshan':
         from src.foshan_fit import finish, main
         filename = out / 'config.json'
@@ -90,6 +96,8 @@ def main():
     from src.checkpoints import import_historical, load_config, selected, weight_dir
     from tools.native_reference_pack import atomic_json
     config = load_config(args.config)
+    if args.import_published and 'historical' not in config:
+        cli.error('Use the historical recipe (seqcoseg_legacy.json) to register archived weights.')
     if args.seed is not None:
         config['training']['seed'] = args.seed
     name = args.run or ('published' if args.import_published else

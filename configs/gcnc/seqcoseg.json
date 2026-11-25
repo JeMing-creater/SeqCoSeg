@@ -1,7 +1,7 @@
 {
   "dataset": "gcnc",
   "method": "seqcoseg",
-  "backend": "seq_gcnc",
+  "backend": "seqcoseg_heatmap",
   "training": {
     "seed": 937,
     "epochs": 24,
@@ -10,37 +10,29 @@
     "weight_decay": 0.001,
     "min_lr": 0.00015,
     "arm": "coupled_state",
-    "train_offsets": [
-      -6,
-      15
-    ],
     "checkpoint_policy": "fixed_epoch",
     "precision": "bf16",
     "roi_xyz": [
       192,
       192,
       32
-    ]
+    ],
+    "crop_policy": "independent_heatmap_rank_cycle"
   },
   "inference": {
     "threshold": 0.0,
-    "offsets": [
-      -6,
-      5,
-      15
+    "window_budget": 3,
+    "locator_policy": "independent",
+    "encoder_schedule": "batched",
+    "external_cohort": "gcnc_165",
+    "exclude_test_indices": [
+      41
     ]
   },
-  "historical": {
-    "checkpoints": {
-      "model": {
-        "source": "/workspace/Exp2/experiments/mars_sequence_context_20261121/expanded_sequence_state_midpoint/coupled_state/model.pt",
-        "filename": "model.pt",
-        "sha256": "84a81a88fef1f01e57b67096695700e2aa8f05acee0bd1f6cadb0a60c652e7c2"
-      }
-    },
-    "policy": {
-      "rule": "validation_locked_epoch",
-      "epoch": 24
-    }
+  "locator": {
+    "epochs": 8,
+    "lr": 0.001,
+    "weight_decay": 0.001,
+    "coverage_layout": "matched"
   }
 }

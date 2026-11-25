@@ -1,28 +1,67 @@
-"""Physical windows and annotated native-grid points used by GCNC."""
+"""Physical windows and annotated native-grid points for sequence modeling."""
 from itertools import product
 import numpy as np
 import torch
 from torch.nn import functional as F
-from tools.lossless_slab_cache import SlabCase
-from benchmark.fair_training.protocol import FINGERPRINT
-from src.paths import GCNC_CACHE
 
 ROI = np.array([192, 192, 32])
 PRIOR = np.array([-1, 19, 15])
 
-def get_crop(row, z_offset=15, cache_dir=None, *, image_only=False, roi=ROI):
-    root = (GCNC_CACHE / 'cases'
-            if cache_dir is None else Path(cache_dir))
-    reader = SlabCase(root / row['sample_id'])
+def clamp_start(start, shape, roi=ROI):
+    return np.clip(start, np.minimum(shape - roi, 0), np.maximum(shape - roi, 0))
+
+
+def fixed_start(shape, z_offset, roi=ROI):
+    return clamp_start((shape - roi) // 2 + np.array([*PRIOR[:2], z_offset]), shape, roi)
+
+
+def proposal_starts(heatmap, shape, roi=ROI, budget=3, bounds=None):
+    """Greedily cover heatmap mass with up to three windows."""
+    axis = [(np.arange(n) + .5) * s / n - .5 for n, s in zip(heatmap.shape, shape)]
+    starts = [clamp_start(np.rint(a - (r - 1) / 2).astype(int), s, r)
+              for a, s, r in zip(axis, shape, roi)]
+    if bounds is not None:
+        lower, upper = bounds
+        starts = [np.clip(values, lo, hi) for values, lo, hi in zip(starts, lower, upper)]
+    # Emphasize the strongest responses while allowing multiple peaks.
+    mass = np.asarray(heatmap, dtype=np.float64) ** 4
+    if not np.isfinite(mass).all():
+        raise FloatingPointError('Nonfinite localization heatmap')
+    low = [np.searchsorted(a, t - .5, side='left') for a, t in zip(axis, starts)]
+    high = [np.searchsorted(a, t + r - .5, side='left') for a, t, r in zip(axis, starts, roi)]
+    windows = []
+    for _ in range(budget):
+        integral = np.pad(mass, (1, 0)).cumsum(0).cumsum(1).cumsum(2)
+        a, b, c = low
+        x, y, z = high
+        covered = (integral[np.ix_(x, y, z)] - integral[np.ix_(a, y, z)]
+                   - integral[np.ix_(x, b, z)] - integral[np.ix_(x, y, c)]
+                   + integral[np.ix_(a, b, z)] + integral[np.ix_(a, y, c)]
+                   + integral[np.ix_(x, b, c)] - integral[np.ix_(a, b, c)])
+        index = np.unravel_index(covered.argmax(), covered.shape)
+        if covered[index] <= 1e-12 and windows:
+            break
+        windows.append(np.array([values[i] for values, i in zip(starts, index)]))
+        mass[tuple(slice(l[i], h[i]) for l, h, i in zip(low, high, index))] = 0
+    return np.stack(windows)
+
+
+def matched_locator_starts(heatmap, shape, offsets):
+    """Move the fixed layout to the predicted lesion while keeping its field of view."""
+    fixed = np.stack([fixed_start(shape, offset) for offset in offsets])
+    relative = fixed - fixed[0]
+    bounds = np.minimum(shape - ROI, 0), np.maximum(shape - ROI, 0) - relative[-1]
+    return proposal_starts(heatmap, shape, ROI + relative[-1], budget=1, bounds=bounds) + relative
+
+
+def get_crop(reader, z_offset=15, *, image_only=False, roi=ROI, start=None):
     meta = reader.metadata
-    assert meta['provenance']['sample_id'] == row['sample_id']
-    assert meta['provenance']['protocol_fingerprint'] == FINGERPRINT
     affine = np.array(meta['affine'])
     assert np.allclose(affine[:3, :3], np.diag(np.diag(affine[:3, :3])))
     assert affine[0, 0] > 0
     shape = np.asarray(meta['shape'][1:])
-    start = (shape - roi) // 2 + np.array([*PRIOR[:2], z_offset])
-    start = np.minimum(np.maximum(start, np.minimum(shape - roi, 0)), np.maximum(shape - roi, 0))
+    start = fixed_start(shape, z_offset, roi) if start is None else clamp_start(
+        np.asarray(start, dtype=int), shape, roi)
     lo, hi = np.maximum(start, 0), np.minimum(start + roi, shape)
     region = tuple(slice(int(a), int(b)) for a, b in zip(lo - start, hi - start))
     source_xy = tuple(slice(int(a), int(b)) for a, b in zip(lo[:2], hi[:2]))
@@ -58,7 +97,35 @@ def merge_midpoint(outputs, affines):
     return result / total, origin
 
 
-def native_points(label, affine, crop_affine, crop_label):
+def merge_spatial(outputs, affines):
+    """Fuse windows with independent XYZ starts on their shared physical grid."""
+    origin = affines[0].copy()
+    relative = [np.linalg.solve(origin, affine) for affine in affines]
+    translations = np.stack([transform[:3, 3] for transform in relative])
+    offsets = np.rint(translations).astype(int)
+    if (not np.allclose(translations, offsets, atol=1e-6) or
+            any(not np.allclose(t[:3, :3], np.eye(3), atol=1e-6) for t in relative)):
+        raise ValueError('Expected integer crop shifts on the same physical grid')
+    minimum = offsets.min(axis=0)
+    origin[:3, 3] += origin[:3, :3] @ minimum
+    offsets -= minimum
+    size = tuple(offsets.max(axis=0) + ROI)
+    total = np.zeros(size, dtype=np.float32)
+    result = np.zeros((*outputs[0].shape[:2], *size), dtype=np.float32)
+    weight = (0.1 + .9 * np.hanning(ROI[2])).astype(np.float32)
+    for start, array in zip(offsets, outputs):
+        region = tuple(slice(lo, hi) for lo, hi in zip(start, start + ROI))
+        fine = F.interpolate(array, size=tuple(ROI), mode='trilinear',
+                             align_corners=False).cpu().numpy()
+        result[(..., *region)] += fine * weight
+        total[region] += weight
+    covered = total > 0
+    np.divide(result, total, out=result, where=covered)
+    result[..., ~covered] = -20
+    return result, origin
+
+
+def native_points(label, affine, crop_affine, crop_label, *, allow_empty=False):
     shape = np.array(crop_label.shape)
     to_native = np.linalg.solve(affine, crop_affine)
     corners = np.array(list(product(*zip(np.full(3, -.5), shape - .5))))
@@ -73,7 +140,8 @@ def native_points(label, affine, crop_affine, crop_label):
     xyz = ijk @ to_crop[:3, :3].T + to_crop[:3, 3]
     valid = ((xyz >= -.5 - 1e-7) & (xyz <= shape - .5 + 1e-7)).all(1)
     ijk, xyz = ijk[valid], xyz[valid]
-    assert len(ijk) > 100
+    if not allow_empty:
+        assert len(ijk) > 100
     original = label[tuple(ijk.T)]
     nearest = np.clip(np.floor(xyz + .5).astype(int), 0, shape - 1)
     roundtrip = crop_label[tuple(nearest.T)]
@@ -84,10 +152,12 @@ def native_points(label, affine, crop_affine, crop_label):
 def physical_loss(logits, points, index):
     loss = []
     for channel, (grid, labels) in enumerate(points):
+        if grid.shape[1] == 0:
+            continue
         p = F.grid_sample(logits[:, channel:channel + 1].float(), grid,
                           mode='bilinear', padding_mode='border', align_corners=False).flatten()
         y = labels[index]
         prob = p.sigmoid()
         dice = 1 - (2 * (prob * y).sum() + 1) / ((prob + y).sum() + 1)
         loss.append(dice + F.binary_cross_entropy_with_logits(p, y))
-    return torch.stack(loss).mean()
+    return torch.stack(loss).mean() if loss else logits.sum() * 0

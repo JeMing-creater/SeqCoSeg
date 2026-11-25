@@ -9,10 +9,6 @@ fi
 dataset=$1
 method=$2
 shift 2
-if [[ "$dataset" == foshan && "$method" == seqcoseg ]]; then
-    echo 'Use sh/foshan_seqcoseg.sh with two distinct GPUs per run.' >&2
-    exit 2
-fi
 if [[ ! "$dataset" =~ ^(foshan|gcnc)$ || ! "$method" =~ ^[a-z0-9_]+$ ]]; then
     exit 2
 fi
