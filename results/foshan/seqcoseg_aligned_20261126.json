@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "dataset": "foshan",
+  "method": "seqcoseg",
+  "run": "fsaligned-20261126-seed1381",
+  "result_date": "2026-11-26",
+  "primary_metric": "raw_dice",
+  "primary_policy": "raw",
+  "metric_scale": "0_to_1",
+  "definition": {
+    "threshold_logit": 0.0,
+    "probability_equivalent": 0.5,
+    "postprocessing": "none",
+    "evaluation_grid": "each sequence native reference grid",
+    "sequence_order": [
+      "T1",
+      "T1+C",
+      "T2"
+    ],
+    "patient_mean": "equal-weight mean of the three sequence Dice values",
+    "cohort_mean": "equal-weight mean across all patients",
+    "dice_formula": "(2*TP + 1e-8) / (2*TP + FP + FN + 1e-8)"
+  },
+  "split_cases": {
+    "train": 194,
+    "val": 28,
+    "test": 55
+  },
+  "metrics": {
+    "val": {
+      "raw": {
+        "T1": {
+          "dice": 0.6093716344271022,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T1+C": {
+          "dice": 0.6068087698255934,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T2": {
+          "dice": 0.5998191001498282,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 1,
+          "empty_targets": 0
+        },
+        "macro": {
+          "dice": 0.6053331681341746,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        }
+      }
+    },
+    "test": {
+      "raw": {
+        "T1": {
+          "dice": 0.6671587323113684,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T1+C": {
+          "dice": 0.6580367934584561,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T2": {
+          "dice": 0.6664887325880499,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "macro": {
+          "dice": 0.663894752785958,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        }
+      }
+    }
+  },
+  "supplementary_metrics": {
+    "val": {
+      "largest": {
+        "T1": {
+          "dice": 0.6114127622173849,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T1+C": {
+          "dice": 0.6095507000146735,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T2": {
+          "dice": 0.6052625869457436,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 1,
+          "empty_targets": 0
+        },
+        "macro": {
+          "dice": 0.6087420163926007,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        }
+      }
+    },
+    "test": {
+      "largest": {
+        "T1": {
+          "dice": 0.6707094055491446,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T1+C": {
+          "dice": 0.6588787745920481,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T2": {
+          "dice": 0.669150986725877,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "macro": {
+          "dice": 0.66624638895569,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        }
+      }
+    }
+  },
+  "training": {
+    "seed": 1381,
+    "fresh_decoder": true,
+    "historical_decoder_loaded": false,
+    "shared_encoder": "official single-channel MARS",
+    "encoder_frozen": true,
+    "encoder_cache_dtype": "float16",
+    "precision": "bfloat16",
+    "epochs_completed": 80,
+    "optimizer_updates": 15520,
+    "optimizer": "AdamW, fused",
+    "learning_rate": 0.0007,
+    "minimum_learning_rate": 8.4e-05,
+    "weight_decay": 0.001,
+    "schedule": "80-epoch cosine annealing",
+    "gradient_clip_norm": 2.0,
+    "ema": 0.98,
+    "ema_decay_rule": "min(0.98, 1 - 1/(1 + (epoch-1)*194 + 40))",
+    "validation_interval": 8,
+    "native_loss_weight": 0.5,
+    "common_grid_loss_weight": 0.5,
+    "lscs_weight": 0.075,
+    "coverage": "common loss uses observed annotation mass; LSCS uses three-sequence-complete annotation coverage",
+    "decoder_parameter_count": 1132852
+  },
+  "geometry": {
+    "nominal_spacing": [
+      0.72123119,
+      0.76171875,
+      3.0
+    ],
+    "roi": [
+      192,
+      192,
+      32
+    ],
+    "resampling": "FOV-preserving round-to-shape and half-voxel affine; linear MRI, nearest label/coverage; FP16 MRI intermediate",
+    "fixed_window_pool_seed": 937
+  },
+  "windows": {
+    "training_pool_seed": 937,
+    "training_windows_per_case": 5,
+    "training_pool": "four foreground-related windows and one low-foreground annotated window",
+    "training_sampling_probabilities": [
+      0.2125,
+      0.2125,
+      0.2125,
+      0.2125,
+      0.15
+    ],
+    "augmentation": "X reflection with probability 0.5; features, pooled image, targets, coverage and native coordinates reflected consistently",
+    "inference_offsets_z": [
+      -6,
+      5,
+      15
+    ],
+    "inference_prior_xy": [
+      -1,
+      19
+    ],
+    "fusion": "original axial Hann blend with positive floor; native mapping before thresholding"
+  },
+  "checkpoint_selection": {
+    "executed_metric": "validation_lcc_dice",
+    "reporting_metric": "raw_dice",
+    "rule": "best_ema_validation_lcc_fixed_zero_threshold",
+    "selected_epoch": 24,
+    "selected_validation_lcc_dice": 0.6087420163926007,
+    "selected_validation_raw_dice": 0.6053331681341746,
+    "checkpoint_sha256": "9b1a2dcb47700c4c90e9439368a8ee77433f7acb0e2a5ed9fd881308cd9e8c9d",
+    "test_used_for_selection": false,
+    "test_driven_stopping": false,
+    "full_budget_completed_before_test": true
+  },
+  "provenance": {
+    "manifest_sha256": "768aa437349012d7428698f836db32f0cc0465199e7061c93a1179f67206f6b8",
+    "mars_sha256": "88388a59d92935a15d30bd41c0e9dbece99ba78db73cb374d44290fd6566ccc3",
+    "executed_source_sha256": {
+      "src/fs_aligned_retrain.py": "48f74ed3f4a345eef9b8e7dfd7f1572a820d77f00bf67826b6264fc8168066ee",
+      "methods/seqcoseg/gcnc.py": "09ff60fb592876f4f7b9e7e732e6ea4e78f3f24567c65cd0d99f50f32953973c",
+      "methods/seqcoseg/layers.py": "a95726808eab22ddbd1270eeb93beb77ce698f78adf19f3f4741973905fd5dbb",
+      "src/sequence_data.py": "37b957abebce4706d909129853224adad071cec417ce0736af02eec8b933bed1",
+      "src/evaluation.py": "47822f59a014a4401f1ab0e1c55cf0ce82e7eec300f3a9447656e4c595461eec",
+      "src/data.py": "1cc811efc739468b5537988897cbf00bba3e9b2c7165caa2cde8cc6eeadfbe49",
+      "src/checkpoints.py": "147c1891ec4624ce4d5307a2bb8ff15f3983fdb364174b63be8859c637351d50",
+      "src/heatmap_fit.py": "75ec41ffea18bba98f2e9b480710e4c5613a3cd88084d32a9660f49c16c72668"
+    },
+    "cache_contract_sha256": "8afc64f7a85b4e834e6ad29e4924d116f5b744642347717a7c34d910565a65d6",
+    "signed_source_spotcheck_sha256": "ecf7a6e0a258706a798cfaa37422ae80f00f29103e43449825b5517434a811b1",
+    "test_metrics_sha256": "5564379e616b3e7265a6fd4b0e56c4e4ec431cf2890e30c8b6185ed456a34c3c",
+    "final_metrics_sha256": "6cc6333cc65b1395bdcfdd835da1ebf22e3d0f922605be08b40edba1207ffd83",
+    "independent_audit_sha256": "bc098ab1a1cde72d697d37fee7113e7d89aee31fe235a5ee9c642f7d334fd1dc"
+  },
+  "verification": {
+    "passed": true,
+    "integer_tp_fp_fn_values_checked": 990,
+    "case_sequence_variant_dice_checked": 330,
+    "max_summary_absolute_error": 2.220446049250313e-16,
+    "all_55_test_cases": true
+  },
+  "hd95_computed": false,
+  "scope": "Single fresh training seed on the previously observed FS55 cohort. Reporting uses Raw Dice; checkpoint selection remains the validation-LCC rule executed before testing.",
+  "reproduction_record": "configs/seqcoseg_aligned_protocol.md",
+  "source_release_scope": "Aggregate result and executed protocol update; the existing heatmap launchers implement the separately documented heatmap recipe."
+}

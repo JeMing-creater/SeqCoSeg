@@ -10,7 +10,8 @@ def main():
     cli.add_argument('--dataset', choices=('gcnc', 'foshan'), required=True)
     cli.add_argument('--split', choices=('val', 'test'), required=True)
     cli.add_argument('--run', default='published')
-    cli.add_argument('--policy', choices=('raw', 'largest'), required=True)
+    cli.add_argument('--policy', choices=('raw', 'largest'), default='raw',
+                     help='Mask policy for comparison (default: raw, the primary reporting policy).')
     args = cli.parse_args()
     output = Path(__file__).resolve().parents[1] / 'results' / args.dataset
     found = []
