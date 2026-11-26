@@ -1,16 +1,16 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "dataset": "foshan",
   "method": "seqcoseg",
   "run": "fsaligned-20261126-seed1381",
   "result_date": "2026-11-26",
-  "primary_metric": "raw_dice",
-  "primary_policy": "raw",
+  "primary_metric": "lcc_dice",
+  "primary_policy": "largest",
   "metric_scale": "0_to_1",
   "definition": {
     "threshold_logit": 0.0,
     "probability_equivalent": 0.5,
-    "postprocessing": "none",
+    "postprocessing": "retain the largest 26-connected component separately on each sequence native grid after thresholding; first component label wins ties",
     "evaluation_grid": "each sequence native reference grid",
     "sequence_order": [
       "T1",
@@ -27,80 +27,6 @@
     "test": 55
   },
   "metrics": {
-    "val": {
-      "raw": {
-        "T1": {
-          "dice": 0.6093716344271022,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 28,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        },
-        "T1+C": {
-          "dice": 0.6068087698255934,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 28,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        },
-        "T2": {
-          "dice": 0.5998191001498282,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 28,
-          "empty_predictions": 1,
-          "empty_targets": 0
-        },
-        "macro": {
-          "dice": 0.6053331681341746,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 28,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        }
-      }
-    },
-    "test": {
-      "raw": {
-        "T1": {
-          "dice": 0.6671587323113684,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 55,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        },
-        "T1+C": {
-          "dice": 0.6580367934584561,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 55,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        },
-        "T2": {
-          "dice": 0.6664887325880499,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 55,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        },
-        "macro": {
-          "dice": 0.663894752785958,
-          "hd95_mm": null,
-          "hd95_valid": 0,
-          "n": 55,
-          "empty_predictions": 0,
-          "empty_targets": 0
-        }
-      }
-    }
-  },
-  "supplementary_metrics": {
     "val": {
       "largest": {
         "T1": {
@@ -174,6 +100,80 @@
       }
     }
   },
+  "supplementary_metrics": {
+    "val": {
+      "raw": {
+        "T1": {
+          "dice": 0.6093716344271022,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T1+C": {
+          "dice": 0.6068087698255934,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T2": {
+          "dice": 0.5998191001498282,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 1,
+          "empty_targets": 0
+        },
+        "macro": {
+          "dice": 0.6053331681341746,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 28,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        }
+      }
+    },
+    "test": {
+      "raw": {
+        "T1": {
+          "dice": 0.6671587323113684,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T1+C": {
+          "dice": 0.6580367934584561,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "T2": {
+          "dice": 0.6664887325880499,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        },
+        "macro": {
+          "dice": 0.663894752785958,
+          "hd95_mm": null,
+          "hd95_valid": 0,
+          "n": 55,
+          "empty_predictions": 0,
+          "empty_targets": 0
+        }
+      }
+    }
+  },
   "training": {
     "seed": 1381,
     "fresh_decoder": true,
@@ -238,7 +238,7 @@
   },
   "checkpoint_selection": {
     "executed_metric": "validation_lcc_dice",
-    "reporting_metric": "raw_dice",
+    "reporting_metric": "lcc_dice",
     "rule": "best_ema_validation_lcc_fixed_zero_threshold",
     "selected_epoch": 24,
     "selected_validation_lcc_dice": 0.6087420163926007,
@@ -275,7 +275,7 @@
     "all_55_test_cases": true
   },
   "hd95_computed": false,
-  "scope": "Single fresh training seed on the previously observed FS55 cohort. Reporting uses Raw Dice; checkpoint selection remains the validation-LCC rule executed before testing.",
+  "scope": "Single fresh training seed on the previously observed FS55 cohort. Reporting and checkpoint selection use LCC Dice; Raw Dice is retained as supplementary evidence.",
   "reproduction_record": "configs/seqcoseg_aligned_protocol.md",
   "source_release_scope": "Aggregate result and executed protocol update; the existing heatmap launchers implement the separately documented heatmap recipe."
 }

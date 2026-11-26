@@ -4,7 +4,7 @@
 
 The fresh aligned-grid run completed all **80 epochs and 15,520 optimizer updates** on 194 training patients. Ten full 28-patient validations selected the EMA checkpoint at epoch 24 using the declared validation-LCC rule. Its checksum was locked before the final full FS55 evaluation.
 
-The primary **test Raw Dice is 0.663894752785958**: T1 0.6671587323113684, T1+C 0.6580367934584561 and T2 0.6664887325880499. Selected-checkpoint validation Raw Dice is 0.6053331681341746. Test LCC Dice 0.66624638895569 is supplementary. HD95 was not computed for this run.
+The primary **test LCC Dice is 0.66624638895569**: T1 0.6707094055491446, T1+C 0.6588787745920481 and T2 0.669150986725877. Selected-checkpoint validation LCC Dice is 0.6087420163926007. Test Raw Dice 0.663894752785958 and validation Raw Dice 0.6053331681341746 are supplementary. LCC retains the largest 26-connected component per native sequence mask after zero-logit thresholding. HD95 was not computed for this run.
 
 Independent CPU verification checked 55 unique signed test identities, 990 nonnegative integer TP/FP/FN counts, 330 case-sequence-policy Dice values and 110 patient-policy means. The maximum aggregate discrepancy was 2.22e-16. It also checked the complete update history, fresh seed-1381 initialization, frozen encoder, validation-only selection, source/cache identities and the temporal order of checkpoint locking and test evaluation.
 
