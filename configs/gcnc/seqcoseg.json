@@ -17,12 +17,12 @@
       192,
       32
     ],
-    "crop_policy": "independent_heatmap_rank_cycle"
+    "crop_policy": "fs_axial_layout_rank_cycle"
   },
   "inference": {
     "threshold": 0.0,
     "window_budget": 3,
-    "locator_policy": "independent",
+    "locator_policy": "fs_axial_layout",
     "encoder_schedule": "batched",
     "external_cohort": "gcnc_165",
     "exclude_test_indices": [
@@ -30,6 +30,7 @@
     ]
   },
   "locator": {
+    "seed": 937,
     "epochs": 8,
     "lr": 0.001,
     "weight_decay": 0.001,

@@ -6,6 +6,8 @@ from torch.nn import functional as F
 
 ROI = np.array([192, 192, 32])
 PRIOR = np.array([-1, 19, 15])
+AXIAL_WINDOW_POLICY = 'fs_axial_layout'
+AXIAL_WINDOW_OFFSETS = (-11, 0, 10)
 
 def clamp_start(start, shape, roi=ROI):
     return np.clip(start, np.minimum(shape - roi, 0), np.maximum(shape - roi, 0))
@@ -44,6 +46,27 @@ def proposal_starts(heatmap, shape, roi=ROI, budget=3, bounds=None):
         windows.append(np.array([values[i] for values, i in zip(starts, index)]))
         mass[tuple(slice(l[i], h[i]) for l, h, i in zip(low, high, index))] = 0
     return np.stack(windows)
+
+
+def axial_window_starts(shape, anchor):
+    """Place three windows at the anchor's XY with a shared axial shift at the edges."""
+    offsets = np.asarray(AXIAL_WINDOW_OFFSETS)
+    low = min(int(shape[2] - ROI[2]), 0)
+    high = max(int(shape[2] - ROI[2]), 0)
+    span = int(offsets[-1] - offsets[0])
+    first = np.clip(anchor[2] + offsets[0], low, max(low, high - span))
+    starts = np.tile(anchor, (len(offsets), 1))
+    starts[:, 2] = np.clip(first + offsets - offsets[0], low, high)
+    return starts
+
+
+def locator_window_starts(heatmap, shape, policy, budget):
+    if policy == 'independent':
+        return proposal_starts(heatmap, shape, budget=budget)
+    if policy != AXIAL_WINDOW_POLICY or budget != len(AXIAL_WINDOW_OFFSETS):
+        raise ValueError(f'Invalid heatmap window policy or budget: {policy!r}, {budget}')
+    anchor = proposal_starts(heatmap, shape, budget=1)[0]
+    return axial_window_starts(shape, anchor)
 
 
 def matched_locator_starts(heatmap, shape, offsets):
@@ -98,7 +121,7 @@ def merge_midpoint(outputs, affines):
 
 
 def merge_spatial(outputs, affines):
-    """Fuse windows with independent XYZ starts on their shared physical grid."""
+    """Fuse overlapping window logits on their shared physical grid."""
     origin = affines[0].copy()
     relative = [np.linalg.solve(origin, affine) for affine in affines]
     translations = np.stack([transform[:3, 3] for transform in relative])

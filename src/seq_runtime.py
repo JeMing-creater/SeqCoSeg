@@ -12,8 +12,8 @@ from src.checkpoints import record_selection
 from src.data import native_case, read_case, read_dataset
 from src.paths import MARS, MARS_SHA
 from src.sequence_data import (
-    get_crop, matched_locator_starts, merge_midpoint, merge_spatial, native_points, physical_loss,
-    proposal_starts,
+    AXIAL_WINDOW_OFFSETS, AXIAL_WINDOW_POLICY, get_crop, locator_window_starts,
+    matched_locator_starts, merge_midpoint, merge_spatial, native_points, physical_loss,
 )
 from tools.native_grid_metrics import MODALITIES
 from tools.native_reference_pack import atomic_json
@@ -39,15 +39,15 @@ def encode_window_batch(encoder, images, device):
 
 def sequence_state_predictor(model, encoder, arm, offsets, device, cache=None, locator=None,
                              locator_policy='matched', encoder_schedule='original', window_budget=None):
-    independent = locator is not None and locator_policy == 'independent'
+    spatial = locator is not None and locator_policy in ('independent', AXIAL_WINDOW_POLICY)
     if window_budget is None:
-        window_budget = len(offsets)
+        window_budget = len(AXIAL_WINDOW_OFFSETS) if locator_policy == AXIAL_WINDOW_POLICY else len(offsets)
+    merge = merge_spatial if spatial else merge_midpoint
 
     @torch.inference_mode()
     def decode(windows, affines):
         with torch.autocast('cuda', dtype=torch.bfloat16):
             outputs = [model(levels, raw, arm) for levels, raw in windows]
-        merge = merge_spatial if independent else merge_midpoint
         logits, affine = merge(outputs, affines)
         return logits[0], affine
 
@@ -62,7 +62,7 @@ def sequence_state_predictor(model, encoder, arm, offsets, device, cache=None, l
             with torch.autocast('cuda', dtype=torch.bfloat16):
                 heatmap = locator(features[None]).sigmoid()[0, 0].float().cpu().numpy()
             shape = np.asarray(reader.metadata['shape'][1:])
-            starts = (proposal_starts(heatmap, shape, budget=window_budget) if independent
+            starts = (locator_window_starts(heatmap, shape, locator_policy, window_budget) if spatial
                       else matched_locator_starts(heatmap, shape, offsets))
             if encoder_schedule == 'batched':
                 crops = [get_crop(reader, image_only=True, start=start) for start in starts]
@@ -70,7 +70,8 @@ def sequence_state_predictor(model, encoder, arm, offsets, device, cache=None, l
                 return decode(windows, [affine for _, affine in crops])
         else:
             starts = [None] * len(offsets)
-        for z, start in zip(offsets, starts):
+        for index, start in enumerate(starts):
+            z = offsets[index] if start is None else None
             cache_index = {-6: 0, 15: 1}.get(z)
             folder = Path(cache) if cache else None
             path = folder / str(cache_index) / f"{row['sample_id']}.npz" if folder else None
@@ -87,7 +88,6 @@ def sequence_state_predictor(model, encoder, arm, offsets, device, cache=None, l
             with torch.autocast('cuda', dtype=torch.bfloat16):
                 outputs.append(model(levels, raw, arm))
             affines.append(affine)
-        merge = merge_spatial if independent else merge_midpoint
         logits, affine = merge(outputs, affines)
         return logits[0], affine
     return predict

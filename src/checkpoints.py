@@ -30,12 +30,19 @@ def discover_run(config):
     """Prefer the newest completed local run, then the registered historical run."""
     parent = weight_dir(config, 'published').parent
     candidates = []
+    def heatmap_recipe(cfg):
+        inference = cfg.get('inference', {})
+        training = cfg.get('training', {})
+        return (inference.get('locator_policy'), inference.get('window_budget'),
+                inference.get('encoder_schedule'), training.get('arm'), training.get('crop_policy'))
+
     for path in parent.glob('*/selection.json'):
         receipt = load_json(path)
         config_used = receipt.get('config', {})
         if config['backend'] == 'seqcoseg_heatmap':
             if (receipt.get('training_completed') and not receipt.get('smoke') and
-                    config_used.get('backend') == 'seqcoseg_heatmap'):
+                    config_used.get('backend') == 'seqcoseg_heatmap' and
+                    heatmap_recipe(config_used) == heatmap_recipe(config)):
                 candidates.append((path.stat().st_mtime_ns, path.parent.name))
             continue
         experimental = (config_used.get('experimental') or
@@ -46,7 +53,8 @@ def discover_run(config):
     if candidates:
         return max(candidates)[1]
     if config['backend'] == 'seqcoseg_heatmap':
-        raise FileNotFoundError('No completed SeqCoSeg heatmap run. Train a run or select an archived run with --run.')
+        raise FileNotFoundError('No completed run matches the default SeqCoSeg recipe. '
+                                'Train a run or select an archived run with --run.')
     return 'published'
 
 

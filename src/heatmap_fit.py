@@ -28,7 +28,10 @@ from src.evaluation import score_case, summarize
 from src.locator_coverage import fit as fit_locator, read_example
 from src.paths import MARS, MARS_SHA, ROOT
 from src.seq_runtime import encode, encode_window_batch
-from src.sequence_data import ROI, get_crop, merge_spatial, native_points, physical_loss, proposal_starts
+from src.sequence_data import (
+    AXIAL_WINDOW_OFFSETS, AXIAL_WINDOW_POLICY, ROI, get_crop, locator_window_starts,
+    merge_spatial, native_points, physical_loss,
+)
 from tools.native_grid_metrics import MODALITIES
 from tools.native_reference_pack import atomic_json, file_sha256
 
@@ -49,12 +52,25 @@ def get_rows(data, split, limit=None):
     return rows[:limit]
 
 
-def read_contract(root, data, locator_root=LABEL_ROOT):
+def window_protocol(inference):
+    policy = inference.get('locator_policy', 'independent')
+    budget = inference.get('window_budget', 3)
+    if policy == 'independent' and budget == 3:
+        return None  # Existing independent-window caches did not record this field.
+    if policy == AXIAL_WINDOW_POLICY and budget == len(AXIAL_WINDOW_OFFSETS):
+        return dict(locator_policy=policy, window_budget=budget,
+                    relative_z_voxels=list(AXIAL_WINDOW_OFFSETS))
+    raise ValueError(f'Invalid heatmap window policy or budget: {policy!r}, {budget}')
+
+
+def read_contract(root, data, locator_root=LABEL_ROOT, inference=None):
     contract = json.loads((root / 'protocol.json').read_text())
     if contract['manifest'] != data['manifest_sha256'] or contract['mars'] != MARS_SHA:
         raise ValueError('Unexpected training provenance')
     if contract['locator'] != file_sha256(locator_root / 'locator.pt'):
         raise ValueError('Unexpected locator weights')
+    if contract.get('window_protocol') != window_protocol(inference or {}):
+        raise ValueError('Cached window policy differs from the configured policy')
     return contract
 
 
@@ -86,6 +102,10 @@ def create_protocol(root, data, config=None, locator_root=LABEL_ROOT):
                  sizes=sizes,
                  selection='frozen MRI heatmap; independent XYZ starts; deterministic rank cycle',
                  optimizer_config=config['training'])
+    protocol = window_protocol(config['inference'])
+    if protocol is not None:
+        value['window_protocol'] = protocol
+        value['selection'] = 'frozen MRI heatmap rank 1; axial three windows; deterministic rank cycle'
     path = root / 'protocol.json'
     if path.is_file() and json.loads(path.read_text()) != value:
         raise ValueError('Existing cache uses a different protocol')
@@ -93,11 +113,14 @@ def create_protocol(root, data, config=None, locator_root=LABEL_ROOT):
 
 
 def encode_cache(root, rank, shards, splits, limit, dataset='gcnc',
-                 locator_root=LABEL_ROOT, modes=MODES):
+                 locator_root=LABEL_ROOT, modes=MODES, inference=None):
     torch.set_num_threads(1)
     torch.backends.cuda.matmul.allow_tf32 = False
     data = read_dataset(dataset)
-    read_contract(root, data, locator_root)
+    inference = inference or {}
+    read_contract(root, data, locator_root, inference)
+    policy = inference.get('locator_policy', 'independent')
+    budget = inference.get('window_budget', 3)
     state = torch.load(locator_root / 'locator.pt', map_location='cpu', weights_only=True)
     if (state['manifest_sha256'], state['mars_sha256'], state['roi']) != (
             data['manifest_sha256'], MARS_SHA, ROI.tolist()):
@@ -114,7 +137,8 @@ def encode_cache(root, rank, shards, splits, limit, dataset='gcnc',
                 loc_feature, _ = read_example(locator_root, row)
                 with torch.inference_mode(), torch.autocast('cuda', dtype=torch.bfloat16):
                     heatmap = locator(torch.from_numpy(loc_feature)[None].cuda()).sigmoid()[0, 0].float().cpu().numpy()
-                starts = proposal_starts(heatmap, np.asarray(reader.metadata['shape'][1:]))
+                starts = locator_window_starts(
+                    heatmap, np.asarray(reader.metadata['shape'][1:]), policy, budget)
                 case = [get_crop(reader, start=start, image_only=split != 'train') for start in starts]
                 images = [item[0] for item in case]
                 affines = [item[-1] for item in case]
@@ -290,7 +314,7 @@ def fit_locked(root, mode, out, limit, config=None, locator_root=LABEL_ROOT):
     config = dict(config, inference=config['inference'].copy(), training=config['training'].copy())
     dataset = config['dataset']
     data = read_dataset(dataset)
-    contract = read_contract(root, data, locator_root)
+    contract = read_contract(root, data, locator_root, config['inference'])
     recipe = config['training']
     legacy_gcnc = dataset == 'gcnc' and config['backend'] != 'seqcoseg_heatmap'
     run_contract = contract if legacy_gcnc else dict(cache=contract, optimizer_config=recipe)
@@ -455,12 +479,13 @@ def cache_stage(module, arguments, devices, limit):
 def fit_release(config, out, smoke=False):
     """Fit the MRI locator, cache its windows and fit the joint-state segmenter."""
     recipe, inference, localization = (config[key] for key in ('training', 'inference', 'locator'))
+    crop_policies = {'independent': 'independent_heatmap_rank_cycle',
+                     AXIAL_WINDOW_POLICY: 'fs_axial_layout_rank_cycle'}
     if (recipe['arm'] != 'coupled_state' or recipe['roi_xyz'] != ROI.tolist()
             or recipe['precision'] != 'bf16'
-            or recipe['crop_policy'] != 'independent_heatmap_rank_cycle'
+            or recipe['crop_policy'] != crop_policies.get(inference['locator_policy'])
             or recipe['checkpoint_policy'] not in ('fixed_epoch', 'best_validation_dice')
             or inference['window_budget'] != 3 or inference['threshold'] != 0
-            or inference['locator_policy'] != 'independent'
             or inference['encoder_schedule'] != 'batched'
             or localization['coverage_layout'] not in ('matched', 'independent')):
         raise ValueError('Invalid shared SeqCoSeg training recipe')
@@ -477,7 +502,8 @@ def fit_release(config, out, smoke=False):
                         ['cache', '--dataset', dataset, '--out', locator_root, '--split', split],
                         devices, limit)
         fit_locator(locator_root, 1 if smoke else localization['epochs'], limit,
-                    dataset, localization['lr'], localization['weight_decay'], recipe['seed'],
+                    dataset, localization['lr'], localization['weight_decay'],
+                    localization.get('seed', recipe['seed']),
                     localization['coverage_layout'])
         atomic_json(locator_root / 'completed.json',
                     dict(sha256=file_sha256(locator_root / 'locator.pt')))
@@ -522,7 +548,7 @@ def main():
         create_protocol(args.out, read_dataset(config['dataset']), config, args.locator_root)
     elif args.task == 'cache':
         encode_cache(args.out, args.rank, args.shards, args.splits, args.limit, config['dataset'],
-                     args.locator_root, (args.mode,) if args.mode else MODES)
+                     args.locator_root, (args.mode,) if args.mode else MODES, config['inference'])
     else:
         fit(args.out, args.mode, args.tag, args.limit, config, args.locator_root)
 

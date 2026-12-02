@@ -4,11 +4,11 @@
 
 SeqCoSeg takes T1-weighted, contrast-enhanced T1-weighted, and T2-weighted MRI from the same patient and predicts one tumor mask per sequence. Small lesions can be confused with surrounding tissue. The apparent boundary of the same tumor can vary by sequence. Differences in MRI acquisition can also reduce transfer across centers.
 
-SeqCoSeg aligns the three sequences on a common physical grid and encodes shared windows with the frozen official MARS encoder. The segmentation head combines sequence evidence and image-conditioned pairwise interactions to score the eight joint states. Local state co-occurrence supervision preserves shared and sequence-specific contours. Inference marginalizes the joint states, blends overlapping window logits and returns one mask per native grid. Window placement follows the experiment recipe: the runnable heatmap pipeline uses a learned locator, while the completed FS aligned-grid experiment below uses fixed physical windows.
+SeqCoSeg aligns the three sequences on a common physical grid and encodes shared windows with the frozen official MARS encoder. The segmentation head combines sequence evidence and image-conditioned pairwise interactions to score the eight joint states. Local state co-occurrence supervision preserves shared and sequence-specific contours. Inference marginalizes the joint states, blends overlapping window logits and returns one mask per native grid. The locator identifies one primary window from the MRI heatmap. Three overlapping windows share its in-plane position and span neighboring axial slices.
 
 ```mermaid
 flowchart LR
-    MRI["Aligned T1, contrast-enhanced T1, T2"] --> Windows["Shared windows placed by the experiment recipe"]
+    MRI["Aligned T1, contrast-enhanced T1, T2"] --> Windows["Shared heatmap-anchored axial windows"]
     Windows --> Encoder["Shared frozen MARS features"]
     Encoder --> States["Image-conditioned joint state scores"]
     Labels["Local frequencies of joint annotation states"] -. training .-> States
@@ -16,26 +16,20 @@ flowchart LR
     Marginal --> Native["Window blending, native mapping, zero-logit threshold and LCC"]
 ```
 
-GCNC and FS-NPC use the same heatmap implementation through their default `seqcoseg.json` files. The data splits, optimizer schedules and checkpoint selection settings are configured per dataset. The [heatmap protocol](configs/seqcoseg_heatmap_protocol.md) describes those training and inference stages; the [aligned-grid protocol](configs/seqcoseg_aligned_protocol.md) records the completed FS experiment.
+GCNC and FS-NPC use the same crop selection, segmentation training and inference implementation in their default `seqcoseg.json` files. The datasets have their own optimizer schedules and checkpoint selection rules. The [heatmap protocol](configs/seqcoseg_heatmap_protocol.md) describes the current pipeline.
 
-## Current FS result — LCC Dice
+## Axial three-window results
 
-**LCC Dice is the primary reporting policy.** On all 55 FS test patients, the fresh aligned-grid run obtains **0.666246 LCC Dice (66.6246%)**, using the frozen shared MARS encoder, the joint-state decoder and LSCS.
+GCNC results use seeds 1381, 2026 and 3407 with the same frozen locator and a fixed epoch-24 checkpoint for each seed. Values are mean ± sample standard deviation across seeds. Dice and HD95 are reported after largest connected component (LCC) filtering.
 
-| Sequence | Validation LCC Dice, 28 patients | Test LCC Dice, 55 patients |
+| GCNC cohort | Dice (%) | HD95 (mm) |
 | --- | ---: | ---: |
-| T1 | 0.611413 | 0.670709 |
-| T1+C | 0.609551 | 0.658879 |
-| T2 | 0.605263 | 0.669151 |
-| **Macro** | **0.608742** | **0.666246** |
+| Validation (269 cases) | 63.81 ± 0.10 | 9.93 ± 0.08 |
+| External test (165 cases) | 65.79 ± 0.34 | 10.63 ± 0.07 |
 
-The decoder was randomly initialized with seed 1381 and trained for all 80 epochs (15,520 updates) on 194 training patients. The work grid uses nominal spacing `[0.72123119, 0.76171875, 3.0]` mm with field-of-view-preserving affines and fixed three-window inference. This experiment selected epoch 24 by validation **LCC** Dice, as declared before testing; its validation LCC Dice was 0.608742. The reporting policy and checkpoint-selection criterion both use LCC Dice. Supplementary test Raw Dice is 0.663895. HD95 was not computed for this run.
+An earlier FS-NPC experiment using the same axial window placement at inference and five candidate windows for training reached 63.02 ± 0.21% validation Dice and 65.63 ± 0.44% test Dice over the same three seeds. The shared release cycles through three axial windows in training on both datasets.
 
-LCC masks are thresholded at logit zero on each native reference grid, then filtered to retain the largest 26-connected component separately for each sequence. Raw masks retain all thresholded components and are reported as supplementary evidence. The macro first averages the three sequences within each patient and then averages patients equally. Independent verification recomputed all per-case Dice values from integer TP/FP/FN counts and checked the selected checkpoint digest.
-
-[Current LCC result table](results/foshan/current.csv) · [Supplementary raw comparison table](results/foshan/current_raw.csv) · [Full-precision aggregate results](results/foshan/seqcoseg_aligned_20261126.json) · [Executed aligned-grid protocol](configs/seqcoseg_aligned_protocol.md)
-
-The current LCC CSV records the verified SeqCoSeg results. The supplementary raw CSV retains the historical raw baselines and this run's raw results; its `source` column identifies each origin. A matched LCC comparison requires LCC-scored baseline outputs. This update publishes aggregate results and the executed protocol. The existing heatmap launchers below retain their own recipe. The FS result is one fresh training seed on the previously observed FS55 cohort.
+The preceding FS-NPC fixed-window run used seed 1381, 80 training epochs and selected epoch 24 by validation LCC Dice. Its validation and test LCC Dice were 60.8742% and 66.6246%, respectively. The [aligned-grid protocol](configs/seqcoseg_aligned_protocol.md), [LCC table](results/foshan/current.csv), [raw table](results/foshan/current_raw.csv) and [full-precision aggregate results](results/foshan/seqcoseg_aligned_20261126.json) preserve that run.
 
 ## Layout
 
@@ -114,9 +108,9 @@ results/gcnc/runs/seqcoseg/release-smoke/val_first1/visuals/case_0001.png
 ## Heatmap training and evaluation
 
 ```bash
-CUDA_VISIBLE_DEVICES=4 sh/gcnc_seqcoseg.sh --seed 937 --run seed937
-CUDA_VISIBLE_DEVICES=4,6 sh/foshan_seqcoseg.sh --seed 937 --run seed937
-CUDA_VISIBLE_DEVICES=4 "$PYTHON" validate_seqcoseg.py --dataset gcnc --split test --run seed937 --visuals 3
+CUDA_VISIBLE_DEVICES=4 sh/gcnc_seqcoseg.sh --seed 1381 --run axial-seed1381
+CUDA_VISIBLE_DEVICES=4,6 sh/foshan_seqcoseg.sh --seed 1381 --run axial-seed1381
+CUDA_VISIBLE_DEVICES=4 "$PYTHON" validate_seqcoseg.py --dataset gcnc --split test --run axial-seed1381 --visuals 3
 ```
 
 The SeqCoSeg launch scripts distribute frozen feature extraction across the visible GPUs. The locator and segmenter each fit on the first visible GPU. Validation and test scoring run separately. Multiple independent runs can also be assigned to different GPUs.
@@ -137,15 +131,15 @@ CUDA_VISIBLE_DEVICES=4 "$PYTHON" validate_unet3d.py --dataset gcnc --run publish
 "$PYTHON" -m src.compare --dataset gcnc --split test --run published --policy largest
 ```
 
-Registration checks the expected digest and creates local symlinks under the correct method; use `--copy-weights` for standalone local copies. The validator loads the config recorded with the selected checkpoint, checks the completion receipt and SHA-256, and reports the selection rule. Without `--run`, SeqCoSeg selects the latest completed run trained with the default heatmap protocol. Use `--run published` for a registered historical version. For the baselines, discovery defaults to the most recent completed run or the registered historical run. A smoke run can only score a limited validation subset after passing `--allow-smoke`.
+Registration checks the expected digest and creates local symlinks under the correct method; use `--copy-weights` for standalone local copies. The validator loads the config recorded with the selected checkpoint, checks the completion receipt and SHA-256, and reports the selection rule. Without `--run`, SeqCoSeg selects the most recent completed run whose window and segmentation settings match the default recipe. Use an explicit `--run` to evaluate runs trained with earlier window rules or `--run published` for a registered historical version. For the baselines, discovery defaults to the most recent completed run or the registered historical run. A smoke run can only score a limited validation subset after passing `--allow-smoke`.
 
-Each validation writes Dice, HD95 in millimetres, HD95 denominators and empty-mask counts. Dice applies the historical both-empty convention of 1. HD95 is undefined when exactly one mask is empty, and uses affine-correct physical coordinates. The macro HD95 averages cases with three defined sequence distances. Each method is scored with the raw and largest-component mask under the same metric implementation. LCC (`largest`) is the default policy for `src.compare`; `--policy raw` requests the supplementary raw comparison. That command compares locally rescored run outputs; the published current FS table is linked above. PNG overlays show the largest-component prediction in red and the reference in green, one representative native axial slice per sequence.
+Each validation writes Dice, HD95 in millimetres, HD95 denominators and empty-mask counts. Dice applies the historical both-empty convention of 1. HD95 is undefined when exactly one mask is empty, and uses affine-correct physical coordinates. The macro HD95 averages cases with three defined sequence distances. Each method is scored with the raw and largest-component mask under the same metric implementation. LCC (`largest`) is the default policy for `src.compare`; `--policy raw` requests the supplementary raw comparison. That command compares locally rescored run outputs; the linked FS CSVs record the earlier fixed-window experiment. PNG overlays show the largest-component prediction in red and the reference in green, one representative native axial slice per sequence.
 
 ## Historical scores
 
 [GCNC results](results/gcnc/historical.csv) · [Foshan results](results/foshan/historical.csv)
 
-These CSVs preserve earlier benchmark configurations, per split, per sequence and per mask policy. LCC Dice is the primary comparison policy; raw is supplementary. The archived SeqCoSeg configurations used fixed windows on GCNC and a different MARS head and training recipe on Foshan. Their historical LCC scores are shown below; the current FS result is reported separately above.
+These CSVs preserve earlier benchmark configurations, per split, per sequence and per mask policy. LCC Dice is the primary comparison policy; raw is supplementary. The archived SeqCoSeg configurations used fixed windows on GCNC and a different MARS head and training recipe on Foshan. Their historical LCC scores are shown below; the axial-window results are reported above.
 
 | Archived dataset | Validation LCC Dice | Test LCC Dice |
 | --- | ---: | ---: |
